@@ -3,18 +3,26 @@ import com.vanniktech.maven.publish.JavadocJar
 
 plugins {
     `java-library`
+    application
+
     id("com.vanniktech.maven.publish") version "0.34.0"
     signing
 }
-
+application {
+    mainClass.set("com.github.davidauk.youtubescraper.Main")
+    applicationName = "youtube-scraper"
+}
 group = "io.github.david-auk"
 
-val rawVersion = System.getenv("VERSION")
-    ?: System.getenv("GITHUB_REF_NAME")
-    ?: "0.0.0-SNAPSHOT"
+val rawVersion =
+    System.getenv("VERSION")
+        ?: System.getenv("GITHUB_REF_NAME")
+        ?: "0.0.0-SNAPSHOT"
 
-version = rawVersion.removePrefix("v.")
-    .removePrefix("v")
+version =
+    rawVersion
+        .removePrefix("v.")
+        .removePrefix("v")
 
 java {
     toolchain {
@@ -33,7 +41,7 @@ dependencies {
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.2")
     implementation("org.slf4j:slf4j-api:2.0.17")
     runtimeOnly("org.slf4j:slf4j-simple:2.0.17")
-    
+
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -53,8 +61,8 @@ mavenPublishing {
     configure(
         JavaLibrary(
             javadocJar = JavadocJar.Javadoc(),
-            sourcesJar = true
-        )
+            sourcesJar = true,
+        ),
     )
 
     publishToMavenCentral()

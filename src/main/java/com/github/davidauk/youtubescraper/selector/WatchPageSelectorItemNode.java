@@ -1,5 +1,8 @@
 package com.github.davidauk.youtubescraper.selector;
 
+import java.time.Instant;
+import java.util.List;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.github.davidauk.youtubescraper.model.Thumbnail;
 import com.github.davidauk.youtubescraper.model.content.ContentAvailability;
@@ -9,9 +12,6 @@ import com.github.davidauk.youtubescraper.node.PlayerMicroformatNode;
 import com.github.davidauk.youtubescraper.node.PlayerResponseNode;
 import com.github.davidauk.youtubescraper.node.PlayerVideoDetailsNode;
 import com.github.davidauk.youtubescraper.node.WatchPageNode;
-
-import java.time.Instant;
-import java.util.List;
 
 public record WatchPageSelectorItemNode(WatchPageNode watchPage) implements VideoSelectorItemNode {
         @Override
@@ -23,8 +23,8 @@ public record WatchPageSelectorItemNode(WatchPageNode watchPage) implements Vide
         public Video toVideo() {
 
                 PlayerResponseNode player = watchPage.player();
-                ContentAvailability contentAvailability =
-                        player.playabilityStatus().contentAvailability(watchPage.primaryInfo());
+                ContentAvailability contentAvailability = player.playabilityStatus()
+                                .contentAvailability(watchPage.primaryInfo());
 
                 String id = null;
                 String title = null;
@@ -33,6 +33,7 @@ public record WatchPageSelectorItemNode(WatchPageNode watchPage) implements Vide
                 Integer durationSeconds = null;
                 List<Thumbnail> thumbnailOptions = List.of();
                 VideoType videoType = null;
+                boolean membersOnly = false;
 
                 if (isAvailable(contentAvailability)) {
                         PlayerVideoDetailsNode details = player.videoDetails();
@@ -45,22 +46,23 @@ public record WatchPageSelectorItemNode(WatchPageNode watchPage) implements Vide
                         durationSeconds = details.durationSeconds();
                         thumbnailOptions = details.thumbnails();
                         videoType = details.videoType(microformat);
+                        membersOnly = watchPage.primaryInfo().membersOnly();
                 }
 
                 return new Video(
-                        id,
-                        title,
-                        description,
-                        publishedAt,
-                        durationSeconds,
-                        thumbnailOptions,
-                        contentAvailability,
-                        videoType
-                );
+                                id,
+                                title,
+                                description,
+                                publishedAt,
+                                durationSeconds,
+                                thumbnailOptions,
+                                contentAvailability,
+                                videoType,
+                                membersOnly);
         }
 
         private boolean isAvailable(ContentAvailability contentAvailability) {
                 return contentAvailability != ContentAvailability.PRIVATE
-                        && contentAvailability != ContentAvailability.DELETED;
+                                && contentAvailability != ContentAvailability.DELETED;
         }
 }
