@@ -41,7 +41,8 @@ public final class YoutubeClient {
         /**
          * Creates a new client instance with optional diagnostic logging.
          *
-         * @param logger optional logger used to compare response/parsing behavior between environments
+         * @param logger optional logger used to compare response/parsing behavior
+         *               between environments
          */
         public YoutubeClient(Logger logger) {
                 this.objectMapper = new ObjectMapper();
@@ -53,25 +54,26 @@ public final class YoutubeClient {
          * raw YouTube renderer nodes into overview-level {@link PartialVideo} models.
          *
          * @param channelId the already resolved channelId reference
-         * @param request   controls content type, sort order, limit, delay, and proxy usage
+         * @param request   controls content type, sort order, limit, delay, and proxy
+         *                  usage
          * @return a ChannelOverviewResponse containing the channelId and its videos
          */
-        public ChannelOverviewResponse getChannel(ChannelId channelId, ChannelRequest request) throws IOException, InterruptedException {
+        public ChannelOverviewResponse getChannel(ChannelId channelId, ChannelRequest request)
+                        throws IOException, InterruptedException {
                 List<PartialVideoSelectorItemNode> channelResponse = getChannelItems(channelId, request);
                 debug("Fetched {} raw channel items for channelId={}, contentType={}, sortBy={}, limit={}",
-                        channelResponse.size(),
-                        channelId,
-                        request.contentType(),
-                        request.sortBy(),
-                        request.limit()
-                );
+                                channelResponse.size(),
+                                channelId,
+                                request.contentType(),
+                                request.sortBy(),
+                                request.limit());
 
                 Channel channel = getChannelMetadata(channelId, request.proxySelector());
 
                 List<PartialVideo> videos = channelResponse.stream()
-                        .map(videoNode -> videoNode.toPartialVideo(request.contentType()))
-                        .filter(Objects::nonNull)
-                        .toList();
+                                .map(videoNode -> videoNode.toPartialVideo(request.contentType()))
+                                .filter(Objects::nonNull)
+                                .toList();
 
                 boolean isVerified = false;
 
@@ -81,34 +83,38 @@ public final class YoutubeClient {
                 }
 
                 return new ChannelOverviewResponse(
-                        channel,
-                        isVerified,
-                        videos,
-                        channelResponse.stream().map(PartialVideoSelectorItemNode::raw).toList()
-                );
+                                channel,
+                                isVerified,
+                                videos,
+                                channelResponse.stream().map(PartialVideoSelectorItemNode::raw).toList());
         }
 
         /**
          * Resolves a channel from a user-facing differentiator such as a channel id,
          * handle, or URL-like value, then fetches the requested channel content.
          *
-         * @param channelDifferentiator a value that can be resolved into a {@link ChannelId}
-         * @param request               controls content type, sort order, limit, delay, and proxy usage
+         * @param channelDifferentiator a value that can be resolved into a
+         *                              {@link ChannelId}
+         * @param request               controls content type, sort order, limit, delay,
+         *                              and proxy usage
          * @return a ChannelOverviewResponse containing the channel and its videos
          */
-        public ChannelOverviewResponse getChannel(String channelDifferentiator, ChannelRequest request) throws IOException, InterruptedException {
+        public ChannelOverviewResponse getChannel(String channelDifferentiator, ChannelRequest request)
+                        throws IOException, InterruptedException {
                 return getChannel(ChannelFactory.buildChannel(channelDifferentiator, this), request);
         }
 
         /**
          * Fetches channel-level metadata from the public channel page.
          *
-         * <p>YouTube exposes the most reliable channel title in the embedded
+         * <p>
+         * YouTube exposes the most reliable channel title in the embedded
          * channelMetadataRenderer. The fallback paths make the method resilient when
          * YouTube changes the metadata shape or only exposes the title through header
          * renderers.
          */
-        private Channel getChannelMetadata(ChannelId channelId, ProxySelector proxySelector) throws IOException, InterruptedException {
+        private Channel getChannelMetadata(ChannelId channelId, ProxySelector proxySelector)
+                        throws IOException, InterruptedException {
                 YoutubeHttpClient session = new YoutubeHttpClient(proxySelector);
                 String url = channelId.baseUrl();
 
@@ -117,15 +123,13 @@ public final class YoutubeClient {
                 validateYoutubeHtmlResponse(html, url);
 
                 JsonNode initialData = objectMapper.readTree(
-                        HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}"
-                );
+                                HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}");
 
                 String title = extractChannelTitle(initialData);
 
                 return new Channel(
-                        channelId,
-                        title
-                );
+                                channelId,
+                                title);
         }
 
         /**
@@ -137,9 +141,8 @@ public final class YoutubeClient {
                 debugNodePresence("channelMetadataRenderer", metadata);
                 if (metadata != null) {
                         String title = firstNonBlank(
-                                textAt(metadata, "title"),
-                                new YoutubeTextNode(metadata.get("title")).text()
-                        );
+                                        textAt(metadata, "title"),
+                                        new YoutubeTextNode(metadata.get("title")).text());
 
                         if (title != null) {
                                 return title;
@@ -147,17 +150,15 @@ public final class YoutubeClient {
                 }
 
                 JsonNode header = firstExistingNode(
-                        JsonNavigator.findFirst(initialData, "pageHeaderRenderer"),
-                        JsonNavigator.findFirst(initialData, "c4TabbedHeaderRenderer"),
-                        JsonNavigator.findFirst(initialData, "carouselHeaderRenderer")
-                );
+                                JsonNavigator.findFirst(initialData, "pageHeaderRenderer"),
+                                JsonNavigator.findFirst(initialData, "c4TabbedHeaderRenderer"),
+                                JsonNavigator.findFirst(initialData, "carouselHeaderRenderer"));
 
                 if (header != null) {
                         String title = firstNonBlank(
-                                new YoutubeTextNode(header.get("title")).text(),
-                                textAt(header.path("content"), "title"),
-                                textAt(header, "title")
-                        );
+                                        new YoutubeTextNode(header.get("title")).text(),
+                                        textAt(header.path("content"), "title"),
+                                        textAt(header, "title"));
 
                         if (title != null) {
                                 return title;
@@ -184,38 +185,40 @@ public final class YoutubeClient {
                 return null;
         }
 
-//    /**
-//     * Fetches playlist items and converts the raw YouTube renderer nodes into
-//     * simplified {@link PartialVideo} models.
-//     *
-//     * @param request controls playlist id, limit, delay, and proxy usage
-//     * @return a list of simplified videos extracted from the playlist page
-//     */
-//    public List<PartialVideo> getPlaylistVideos(PlaylistRequest request) throws IOException, InterruptedException {
-//        return getPlaylistItems(request).stream()
-//                .map(videoNode -> videoNode.toPartialVideo(null))
-//                .filter(Objects::nonNull)
-//                .toList();
-//    }
+        // /**
+        // * Fetches playlist items and converts the raw YouTube renderer nodes into
+        // * simplified {@link PartialVideo} models.
+        // *
+        // * @param request controls playlist id, limit, delay, and proxy usage
+        // * @return a list of simplified videos extracted from the playlist page
+        // */
+        // public List<PartialVideo> getPlaylistVideos(PlaylistRequest request) throws
+        // IOException, InterruptedException {
+        // return getPlaylistItems(request).stream()
+        // .map(videoNode -> videoNode.toPartialVideo(null))
+        // .filter(Objects::nonNull)
+        // .toList();
+        // }
 
         /**
          * Fetches typed partial-video selector item nodes for a channel page.
          *
-         * <p>The concrete implementation is chosen from the selector item that matched
+         * <p>
+         * The concrete implementation is chosen from the selector item that matched
          * the YouTube response, for example videoRenderer or lockupViewModel.
          */
-        public List<PartialVideoSelectorItemNode> getChannelItems(ChannelId channelId, ChannelRequest request) throws IOException, InterruptedException {
+        public List<PartialVideoSelectorItemNode> getChannelItems(ChannelId channelId, ChannelRequest request)
+                        throws IOException, InterruptedException {
                 String url = channelId.baseUrl() + "/" + request.contentType().pathSegment() + "?view=0&flow=grid";
 
                 return getSelectorItems(
-                        url,
-                        "contents",
-                        request.contentType().selectorItems(),
-                        request.limit(),
-                        request.sleep(),
-                        request.proxySelector(),
-                        request.sortBy()
-                );
+                                url,
+                                "contents",
+                                request.contentType().selectorItems(),
+                                request.limit(),
+                                request.sleep(),
+                                request.proxySelector(),
+                                request.sortBy());
         }
 
         /**
@@ -233,14 +236,13 @@ public final class YoutubeClient {
 
                 YoutubeHttpClient session = new YoutubeHttpClient(null);
                 String normalizedUsername = channelUsername.startsWith("@")
-                        ? channelUsername.substring(1)
-                        : channelUsername;
+                                ? channelUsername.substring(1)
+                                : channelUsername;
 
                 // Load the public channel page and inspect the embedded page data.
                 String html = session.get("https://www.youtube.com/@" + normalizedUsername);
                 JsonNode initialData = objectMapper.readTree(
-                        HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}"
-                );
+                                HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}");
 
                 // Prefer the canonical channel id from metadata when it is available.
                 JsonNode metadata = JsonNavigator.findFirst(initialData, "channelMetadataRenderer");
@@ -264,61 +266,72 @@ public final class YoutubeClient {
         }
 
         /**
-         * Fetches raw channel renderer nodes without converting them into domain models.
-         * This is useful when callers need direct access to the original YouTube payload.
+         * Fetches raw channel renderer nodes without converting them into domain
+         * models.
+         * This is useful when callers need direct access to the original YouTube
+         * payload.
          *
          * @param channel the already resolved channel reference
-         * @param request controls content type, sort order, limit, delay, and proxy usage
+         * @param request controls content type, sort order, limit, delay, and proxy
+         *                usage
          * @return raw renderer nodes that match the requested channel content type
          */
-        public List<JsonNode> getChannelVideosRaw(ChannelId channel, ChannelRequest request) throws IOException, InterruptedException {
+        public List<JsonNode> getChannelVideosRaw(ChannelId channel, ChannelRequest request)
+                        throws IOException, InterruptedException {
                 return getChannelItems(channel, request).stream()
-                        .map(PartialVideoSelectorItemNode::raw)
-                        .toList();
+                                .map(PartialVideoSelectorItemNode::raw)
+                                .toList();
         }
-//    /**
-//     * Fetches typed selector item nodes for a playlist page.
-//     */
-//    public List<SelectorItemNode> getPlaylistItems(PlaylistRequest request) throws IOException, InterruptedException {
-//        String url = "https://www.youtube.com/playlist?list=" + request.playlistId();
-//
-//        return getSelectorItems(
-//                url,
-//                "playlistVideoListRenderer",
-//                List.of("playlistVideoRenderer"),
-//                request.limit(),
-//                request.sleep(),
-//                request.proxySelector(),
-//                null
-//        );
-//    }
+        // /**
+        // * Fetches typed selector item nodes for a playlist page.
+        // */
+        // public List<SelectorItemNode> getPlaylistItems(PlaylistRequest request)
+        // throws IOException, InterruptedException {
+        // String url = "https://www.youtube.com/playlist?list=" + request.playlistId();
+        //
+        // return getSelectorItems(
+        // url,
+        // "playlistVideoListRenderer",
+        // List.of("playlistVideoRenderer"),
+        // request.limit(),
+        // request.sleep(),
+        // request.proxySelector(),
+        // null
+        // );
+        // }
 
         /**
          * Resolves a channel from a user-facing differentiator and fetches the raw
          * renderer nodes for the requested channel content.
          *
-         * @param channelDifferentiator a value that can be resolved into a {@link ChannelId}
-         * @param request               controls content type, sort order, limit, delay, and proxy usage
+         * @param channelDifferentiator a value that can be resolved into a
+         *                              {@link ChannelId}
+         * @param request               controls content type, sort order, limit, delay,
+         *                              and proxy usage
          * @return raw renderer nodes that match the requested channel content type
          */
-        public List<JsonNode> getChannelVideosRaw(String channelDifferentiator, ChannelRequest request) throws IOException, InterruptedException {
+        public List<JsonNode> getChannelVideosRaw(String channelDifferentiator, ChannelRequest request)
+                        throws IOException, InterruptedException {
                 return getChannelVideosRaw(ChannelFactory.buildChannel(channelDifferentiator, this), request);
         }
 
-//    /**
-//     * Fetches raw playlist renderer nodes without converting them into domain models.
-//     *
-//     * @param request controls playlist id, limit, delay, and proxy usage
-//     * @return raw renderer nodes extracted from the playlist page
-//     */
-//    public List<JsonNode> getPlaylistRaw(PlaylistRequest request) throws IOException, InterruptedException {
-//        return getPlaylistItems(request).stream()
-//                .map(SelectorItemNode::raw)
-//                .toList();
-//    }
+        // /**
+        // * Fetches raw playlist renderer nodes without converting them into domain
+        // models.
+        // *
+        // * @param request controls playlist id, limit, delay, and proxy usage
+        // * @return raw renderer nodes extracted from the playlist page
+        // */
+        // public List<JsonNode> getPlaylistRaw(PlaylistRequest request) throws
+        // IOException, InterruptedException {
+        // return getPlaylistItems(request).stream()
+        // .map(SelectorItemNode::raw)
+        // .toList();
+        // }
 
         /**
-         * Fetches a single video page and delegates conversion to the selector item node.
+         * Fetches a single video page and delegates conversion to the selector item
+         * node.
          *
          * @param videoId the YouTube video id
          * @return the Video object for the video page
@@ -342,47 +355,48 @@ public final class YoutubeClient {
                 debugHtmlResponse("watch page", url, html);
 
                 JsonNode initialData = objectMapper.readTree(
-                        HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}"
-                );
+                                HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}");
                 logWatchPageShape("ytInitialData", videoId, initialData);
 
                 JsonNode playerResponse = objectMapper.readTree(
-                        HtmlJsonExtractor.extract(html, "var ytInitialPlayerResponse = ", 0, "};") + "}"
-                );
+                                HtmlJsonExtractor.extract(html, "var ytInitialPlayerResponse = ", 0, "};") + "}");
                 logPlayerResponseShape(videoId, playerResponse);
 
                 return new WatchPageNode(videoId, initialData, playerResponse);
         }
 
-//    /**
-//     * Fetches the primary information block for a single video page without converting it.
-//     *
-//     * @param videoId the YouTube video id
-//     * @return the raw {@code videoPrimaryInfoRenderer} node for the video page
-//     */
-//    public JsonNode getVideoRaw(String videoId) throws IOException, InterruptedException {
-//        YoutubeHttpClient session = new YoutubeHttpClient(null);
-//
-//        String url = "https://www.youtube.com/watch?v=" + videoId;
-//        String html = session.get(url);
-//
-//        JsonNode client = objectMapper.readTree(
-//                HtmlJsonExtractor.extract(html, "INNERTUBE_CONTEXT", 2, "\"}},") + "\"}}"
-//        ).get("client");
-//
-//        session.setYoutubeClientVersion(client.get("clientVersion").asText());
-//
-//        JsonNode data = objectMapper.readTree(
-//                HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}"
-//        );
-//
-//        JsonNode result = JsonNavigator.findFirst(data, "videoPrimaryInfoRenderer");
-//        if (result == null) {
-//            throw new IllegalStateException("Could not find videoPrimaryInfoRenderer for video: " + videoId);
-//        }
-//
-//        return result;
-//    }
+        // /**
+        // * Fetches the primary information block for a single video page without
+        // converting it.
+        // *
+        // * @param videoId the YouTube video id
+        // * @return the raw {@code videoPrimaryInfoRenderer} node for the video page
+        // */
+        // public JsonNode getVideoRaw(String videoId) throws IOException,
+        // InterruptedException {
+        // YoutubeHttpClient session = new YoutubeHttpClient(null);
+        //
+        // String url = "https://www.youtube.com/watch?v=" + videoId;
+        // String html = session.get(url);
+        //
+        // JsonNode client = objectMapper.readTree(
+        // HtmlJsonExtractor.extract(html, "INNERTUBE_CONTEXT", 2, "\"}},") + "\"}}"
+        // ).get("client");
+        //
+        // session.setYoutubeClientVersion(client.get("clientVersion").asText());
+        //
+        // JsonNode data = objectMapper.readTree(
+        // HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}"
+        // );
+        //
+        // JsonNode result = JsonNavigator.findFirst(data, "videoPrimaryInfoRenderer");
+        // if (result == null) {
+        // throw new IllegalStateException("Could not find videoPrimaryInfoRenderer for
+        // video: " + videoId);
+        // }
+        //
+        // return result;
+        // }
 
         public Video getVideo(PartialVideo video) throws IOException, InterruptedException {
                 return getVideo(video.id());
@@ -391,24 +405,25 @@ public final class YoutubeClient {
         /**
          * Shared pagination routine used by both channel and playlist requests.
          *
-         * <p>On the first request this method downloads the HTML page, extracts the
+         * <p>
+         * On the first request this method downloads the HTML page, extracts the
          * embedded JSON structures, and finds the initial renderer list. On follow-up
          * requests it uses YouTube's browse ajax endpoint together with continuation
          * tokens to load more items.
          *
-         * <p>For non-default channel sorting, the first page is only used to discover
+         * <p>
+         * For non-default channel sorting, the first page is only used to discover
          * the continuation token behind the selected sort option. The actual content is
          * then fetched through the ajax continuation flow.
          */
         private List<PartialVideoSelectorItemNode> getSelectorItems(
-                String url,
-                String selectorList,
-                List<String> selectorItems,
-                Integer limit,
-                Duration sleep,
-                ProxySelector proxySelector,
-                ChannelSort sortBy
-        ) throws IOException, InterruptedException {
+                        String url,
+                        String selectorList,
+                        List<String> selectorItems,
+                        Integer limit,
+                        Duration sleep,
+                        ProxySelector proxySelector,
+                        ChannelSort sortBy) throws IOException, InterruptedException {
 
                 YoutubeHttpClient session = new YoutubeHttpClient(proxySelector);
                 List<PartialVideoSelectorItemNode> results = new ArrayList<>();
@@ -432,35 +447,36 @@ public final class YoutubeClient {
                                 validateYoutubeHtmlResponse(html, url);
 
                                 client = objectMapper.readTree(
-                                        HtmlJsonExtractor.extract(html, "INNERTUBE_CONTEXT", 2, "\"}},") + "\"}}"
-                                ).get("client");
+                                                HtmlJsonExtractor.extract(html, "INNERTUBE_CONTEXT", 2, "\"}},")
+                                                                + "\"}}")
+                                                .get("client");
 
                                 apiKey = HtmlJsonExtractor.extract(html, "innertubeApiKey", 3, "\"");
                                 session.setYoutubeClientVersion(client.get("clientVersion").asText());
                                 debug("Resolved YouTube client metadata for url={}: clientName={}, clientVersion={}, apiKeyPresent={}",
-                                        url,
-                                        textAt(client, "clientName"),
-                                        textAt(client, "clientVersion"),
-                                        apiKey != null && !apiKey.isBlank()
-                                );
+                                                url,
+                                                textAt(client, "clientName"),
+                                                textAt(client, "clientVersion"),
+                                                apiKey != null && !apiKey.isBlank());
 
                                 JsonNode initialData = objectMapper.readTree(
-                                        HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}"
-                                );
+                                                HtmlJsonExtractor.extract(html, "var ytInitialData = ", 0, "};") + "}");
 
                                 data = JsonNavigator.findFirst(initialData, selectorList);
                                 if (data == null) {
-                                        throw new IllegalStateException("Could not find selector list: " + selectorList);
+                                        throw new IllegalStateException(
+                                                        "Could not find selector list: " + selectorList);
                                 }
-                                debug("Found selector list '{}' for url={} with selectors={}", selectorList, url, selectorItems);
+                                debug("Found selector list '{}' for url={} with selectors={}", selectorList, url,
+                                                selectorItems);
 
                                 validateInitialContentTree(data, selectorList, selectorItems, url);
 
                                 // Non-default sort actions are defined at page level, while regular
                                 // pagination continuation usually lives inside the narrowed content tree.
                                 JsonNode nextDataSource = (sortBy != null && sortBy != ChannelSort.NEWEST)
-                                        ? initialData
-                                        : data;
+                                                ? initialData
+                                                : data;
 
                                 nextData = getNextData(nextDataSource, sortBy);
 
@@ -469,7 +485,9 @@ public final class YoutubeClient {
                                 // performs the real data fetch for that sort order.
                                 if (sortBy != null && sortBy != ChannelSort.NEWEST) {
                                         if (nextData == null) {
-                                                throw new IllegalStateException("Could not resolve continuation data for sort: " + sortBy);
+                                                throw new IllegalStateException(
+                                                                "Could not resolve continuation data for sort: "
+                                                                                + sortBy);
                                         }
                                         continue;
                                 }
@@ -477,7 +495,8 @@ public final class YoutubeClient {
                                 // Follow-up iterations use continuation-based ajax responses instead of
                                 // re-downloading the entire page HTML.
                                 data = getAjaxData(session, apiKey, nextData, client);
-                                debug("Fetched ajax continuation for url={} with responseFields={}", url, fieldNames(data));
+                                debug("Fetched ajax continuation for url={} with responseFields={}", url,
+                                                fieldNames(data));
                                 validateAjaxContentTree(data, selectorItems, url);
                                 nextData = getNextData(data, null);
                         }
@@ -487,11 +506,10 @@ public final class YoutubeClient {
                         // primarily use videoRenderer, but sometimes YouTube returns lockupViewModel.
                         List<PartialVideoSelectorItemNode> items = findFirstMatchingSelectorItems(data, selectorItems);
                         debug("Selector extraction for url={} found {} items using selectors={}; totalResultsBeforeAdd={}",
-                                url,
-                                items.size(),
-                                selectorItems,
-                                results.size()
-                        );
+                                        url,
+                                        items.size(),
+                                        selectorItems,
+                                        results.size());
                         for (PartialVideoSelectorItemNode item : items) {
                                 results.add(item);
                                 if (limit != null && results.size() >= limit) {
@@ -517,8 +535,8 @@ public final class YoutubeClient {
 
                 if (results.isEmpty()) {
                         throw new IllegalStateException(
-                                "YouTube response was parsed successfully, but no items matching selectors " + selectorItems + " were found for: " + url
-                        );
+                                        "YouTube response was parsed successfully, but no items matching selectors "
+                                                        + selectorItems + " were found for: " + url);
                 }
 
                 return results;
@@ -527,7 +545,8 @@ public final class YoutubeClient {
         /**
          * Returns typed selector items for the first non-empty selector result.
          */
-        private List<PartialVideoSelectorItemNode> findFirstMatchingSelectorItems(JsonNode data, List<String> selectorItems) {
+        private List<PartialVideoSelectorItemNode> findFirstMatchingSelectorItems(JsonNode data,
+                        List<String> selectorItems) {
                 SelectorItemMatch match = findFirstMatchingItems(data, selectorItems);
                 debug("First matching selector: selector={}, itemCount={}", match.selectorItem(), match.items().size());
                 if (match.items().isEmpty()) {
@@ -535,14 +554,16 @@ public final class YoutubeClient {
                 }
 
                 return match.items().stream()
-                        .map(item -> (PartialVideoSelectorItemNode) SelectorItemNodeFactory.from(match.selectorItem(), item))
-                        .toList();
+                                .map(item -> (PartialVideoSelectorItemNode) SelectorItemNodeFactory
+                                                .from(match.selectorItem(), item))
+                                .toList();
         }
 
         /**
          * Returns the first non-empty result for the ordered selector list.
          *
-         * <p>The order matters: callers can pass their preferred stable renderer first
+         * <p>
+         * The order matters: callers can pass their preferred stable renderer first
          * and newer/less-specific renderer shapes as fallback selectors.
          */
         private SelectorItemMatch findFirstMatchingItems(JsonNode data, List<String> selectorItems) {
@@ -575,13 +596,16 @@ public final class YoutubeClient {
 
                 String lowerHtml = html.toLowerCase();
                 if (lowerHtml.contains("consent.youtube.com") || lowerHtml.contains("before you continue to youtube")) {
-                        throw new IllegalStateException("YouTube returned a consent page instead of channel content for: " + url);
+                        throw new IllegalStateException(
+                                        "YouTube returned a consent page instead of channel content for: " + url);
                 }
 
                 if (lowerHtml.contains("our systems have detected unusual traffic")
-                        || lowerHtml.contains("detected unusual traffic from your computer network")
-                        || lowerHtml.contains("/sorry/index")) {
-                        throw new IllegalStateException("YouTube returned an anti-bot / unusual traffic page instead of channel content for: " + url);
+                                || lowerHtml.contains("detected unusual traffic from your computer network")
+                                || lowerHtml.contains("/sorry/index")) {
+                        throw new IllegalStateException(
+                                        "YouTube returned an anti-bot / unusual traffic page instead of channel content for: "
+                                                        + url);
                 }
 
                 if (!html.contains("ytInitialData")) {
@@ -589,7 +613,8 @@ public final class YoutubeClient {
                 }
 
                 if (!html.contains("INNERTUBE_CONTEXT")) {
-                        throw new IllegalStateException("YouTube response did not contain INNERTUBE_CONTEXT for: " + url);
+                        throw new IllegalStateException(
+                                        "YouTube response did not contain INNERTUBE_CONTEXT for: " + url);
                 }
         }
 
@@ -597,7 +622,8 @@ public final class YoutubeClient {
          * Detects an initial page that has the expected content list, but not any of
          * the renderer types this client was asked to extract.
          */
-        private void validateInitialContentTree(JsonNode data, String selectorList, List<String> selectorItems, String url) {
+        private void validateInitialContentTree(JsonNode data, String selectorList, List<String> selectorItems,
+                        String url) {
                 if (selectorItems == null || selectorItems.isEmpty()) {
                         return;
                 }
@@ -607,12 +633,13 @@ public final class YoutubeClient {
                 }
 
                 if (JsonNavigator.findFirst(data, "messageRenderer") != null
-                        || JsonNavigator.findFirst(data, "itemSectionRenderer") != null
-                        || JsonNavigator.findFirst(data, "backgroundPromoRenderer") != null) {
+                                || JsonNavigator.findFirst(data, "itemSectionRenderer") != null
+                                || JsonNavigator.findFirst(data, "backgroundPromoRenderer") != null) {
                         throw new IllegalStateException(
-                                "YouTube returned a non-video content tree for selector list '" + selectorList + "'. "
-                                        + "Expected one of item selectors " + selectorItems + " for: " + url
-                        );
+                                        "YouTube returned a non-video content tree for selector list '" + selectorList
+                                                        + "'. "
+                                                        + "Expected one of item selectors " + selectorItems + " for: "
+                                                        + url);
                 }
         }
 
@@ -622,7 +649,8 @@ public final class YoutubeClient {
          */
         private void validateAjaxContentTree(JsonNode data, List<String> selectorItems, String url) {
                 if (data == null || data.isNull() || data.isMissingNode()) {
-                        throw new IllegalStateException("YouTube returned an empty ajax continuation response for: " + url);
+                        throw new IllegalStateException(
+                                        "YouTube returned an empty ajax continuation response for: " + url);
                 }
 
                 JsonNode error = data.get("error");
@@ -638,8 +666,8 @@ public final class YoutubeClient {
                 boolean hasItems = !findFirstMatchingItems(data, selectorItems).items().isEmpty();
                 if (!hasItems && !hasContinuation) {
                         throw new IllegalStateException(
-                                "YouTube ajax continuation contained none of selectors " + selectorItems + " and no further continuation for: " + url
-                        );
+                                        "YouTube ajax continuation contained none of selectors " + selectorItems
+                                                        + " and no further continuation for: " + url);
                 }
         }
 
@@ -648,17 +676,17 @@ public final class YoutubeClient {
          * next page of content can be loaded without reloading the full HTML page.
          */
         private JsonNode getAjaxData(
-                YoutubeHttpClient session,
-                String apiKey,
-                ContinuationData nextData,
-                JsonNode client
-        ) throws IOException, InterruptedException {
+                        YoutubeHttpClient session,
+                        String apiKey,
+                        ContinuationData nextData,
+                        JsonNode client) throws IOException, InterruptedException {
 
                 if (nextData == null) {
                         throw new IllegalArgumentException("nextData is required for ajax continuation.");
                 }
 
-                // Recreate the internal browse request shape expected by YouTube's ajax endpoint.
+                // Recreate the internal browse request shape expected by YouTube's ajax
+                // endpoint.
                 ObjectNode requestBody = objectMapper.createObjectNode();
                 ObjectNode contextNode = requestBody.putObject("context");
                 ObjectNode clickTrackingNode = contextNode.putObject("clickTracking");
@@ -666,8 +694,10 @@ public final class YoutubeClient {
                 contextNode.set("client", client);
                 requestBody.put("continuation", nextData.token());
 
-                String responseBody = session.postJson(YoutubeClient.BROWSE_API_ENDPOINT, apiKey, objectMapper.writeValueAsString(requestBody));
-                debug("Ajax response received from {}: bodyLength={}", YoutubeClient.BROWSE_API_ENDPOINT, responseBody == null ? 0 : responseBody.length());
+                String responseBody = session.postJson(YoutubeClient.BROWSE_API_ENDPOINT, apiKey,
+                                objectMapper.writeValueAsString(requestBody));
+                debug("Ajax response received from {}: bodyLength={}", YoutubeClient.BROWSE_API_ENDPOINT,
+                                responseBody == null ? 0 : responseBody.length());
                 return objectMapper.readTree(responseBody);
         }
         // === Logging and debug helpers ===
@@ -691,18 +721,19 @@ public final class YoutubeClient {
 
                 String lowerHtml = html == null ? "" : html.toLowerCase();
                 logger.debug(
-                        "YouTube {} response for url={}: htmlLength={}, hasYtInitialData={}, hasPlayerResponse={}, hasInnertubeContext={}, hasConsentMarker={}, hasUnusualTrafficMarker={}",
-                        context,
-                        url,
-                        html == null ? 0 : html.length(),
-                        html != null && html.contains("ytInitialData"),
-                        html != null && html.contains("ytInitialPlayerResponse"),
-                        html != null && html.contains("INNERTUBE_CONTEXT"),
-                        lowerHtml.contains("consent.youtube.com") || lowerHtml.contains("before you continue to youtube"),
-                        lowerHtml.contains("our systems have detected unusual traffic")
-                                || lowerHtml.contains("detected unusual traffic from your computer network")
-                                || lowerHtml.contains("/sorry/index")
-                );
+                                "YouTube {} response for url={}: htmlLength={}, hasYtInitialData={}, hasPlayerResponse={}, hasInnertubeContext={}, hasConsentMarker={}, hasUnusualTrafficMarker={}",
+                                context,
+                                url,
+                                html == null ? 0 : html.length(),
+                                html != null && html.contains("ytInitialData"),
+                                html != null && html.contains("ytInitialPlayerResponse"),
+                                html != null && html.contains("INNERTUBE_CONTEXT"),
+                                lowerHtml.contains("consent.youtube.com")
+                                                || lowerHtml.contains("before you continue to youtube"),
+                                lowerHtml.contains("our systems have detected unusual traffic")
+                                                || lowerHtml.contains(
+                                                                "detected unusual traffic from your computer network")
+                                                || lowerHtml.contains("/sorry/index"));
         }
 
         private void debugNodePresence(String label, JsonNode node) {
@@ -711,32 +742,39 @@ public final class YoutubeClient {
 
         private void logWatchPageShape(String label, String videoId, JsonNode node) {
                 debugNodePresence(label, node);
-                debugNodePresence("videoPrimaryInfoRenderer", JsonNavigator.findFirst(node, "videoPrimaryInfoRenderer"));
-                debugNodePresence("videoSecondaryInfoRenderer", JsonNavigator.findFirst(node, "videoSecondaryInfoRenderer"));
+                debugNodePresence("videoPrimaryInfoRenderer",
+                                JsonNavigator.findFirst(node, "videoPrimaryInfoRenderer"));
+                debugNodePresence("videoSecondaryInfoRenderer",
+                                JsonNavigator.findFirst(node, "videoSecondaryInfoRenderer"));
                 debugNodePresence("videoDetails", JsonNavigator.findFirst(node, "videoDetails"));
-                debugNodePresence("playerMicroformatRenderer", JsonNavigator.findFirst(node, "playerMicroformatRenderer"));
+                debugNodePresence("playerMicroformatRenderer",
+                                JsonNavigator.findFirst(node, "playerMicroformatRenderer"));
 
                 if (JsonNavigator.findFirst(node, "videoPrimaryInfoRenderer") == null) {
-                        warn("Watch page ytInitialData for videoId={} does not contain videoPrimaryInfoRenderer. This often means YouTube returned a different page shape on this environment.", videoId);
+                        warn("Watch page ytInitialData for videoId={} does not contain videoPrimaryInfoRenderer. This often means YouTube returned a different page shape on this environment.",
+                                        videoId);
                 }
         }
 
         private void logPlayerResponseShape(String videoId, JsonNode playerResponse) {
                 debugNodePresence("ytInitialPlayerResponse", playerResponse);
-                debugNodePresence("ytInitialPlayerResponse.videoDetails", playerResponse == null ? null : playerResponse.get("videoDetails"));
-                debugNodePresence("ytInitialPlayerResponse.microformat", playerResponse == null ? null : playerResponse.get("microformat"));
+                debugNodePresence("ytInitialPlayerResponse.videoDetails",
+                                playerResponse == null ? null : playerResponse.get("videoDetails"));
+                debugNodePresence("ytInitialPlayerResponse.microformat",
+                                playerResponse == null ? null : playerResponse.get("microformat"));
 
                 String status = playerResponse == null
-                        ? null
-                        : playerResponse.path("playabilityStatus").path("status").asText(null);
+                                ? null
+                                : playerResponse.path("playabilityStatus").path("status").asText(null);
                 String reason = playerResponse == null
-                        ? null
-                        : playerResponse.path("playabilityStatus").path("reason").asText(null);
+                                ? null
+                                : playerResponse.path("playabilityStatus").path("reason").asText(null);
 
                 debug("Player response playability for videoId={}: status={}, reason={}", videoId, status, reason);
 
                 if (status != null && !"OK".equals(status)) {
-                        warn("Player response for videoId={} has non-OK playability status: status={}, reason={}", videoId, status, reason);
+                        warn("Player response for videoId={} has non-OK playability status: status={}, reason={}",
+                                        videoId, status, reason);
                 }
         }
 
@@ -754,9 +792,9 @@ public final class YoutubeClient {
                 return names;
         }
 
-
         /**
-         * Reads a direct text value from a field when that field exists and is not null.
+         * Reads a direct text value from a field when that field exists and is not
+         * null.
          */
         private String textAt(JsonNode node, String fieldName) {
                 if (node == null || node.isMissingNode()) {
@@ -788,11 +826,11 @@ public final class YoutubeClient {
                 return null;
         }
 
-
         /**
          * Resolves the continuation payload needed for the next ajax request.
          *
-         * <p>For regular pagination this reads the generic continuation endpoint from
+         * <p>
+         * For regular pagination this reads the generic continuation endpoint from
          * the current renderer tree. For alternative channel sorting it delegates to a
          * helper that extracts the continuation hidden behind a sort menu option.
          */
@@ -815,13 +853,14 @@ public final class YoutubeClient {
                 }
 
                 return new ContinuationData(
-                        continuationCommand.get("token").asText(),
-                        clickTrackingParams.asText()
-                );
+                                continuationCommand.get("token").asText(),
+                                clickTrackingParams.asText());
         }
 
-        // (collectSortCandidatesByLabel, collectSortCandidatesByLabelRecursive, extractSortCandidateLabel,
-        //  extractContinuationDataFromSortCandidate, findContinuationDataRecursively) methods removed.
+        // (collectSortCandidatesByLabel, collectSortCandidatesByLabelRecursive,
+        // extractSortCandidateLabel,
+        // extractContinuationDataFromSortCandidate, findContinuationDataRecursively)
+        // methods removed.
 
         /**
          * Extracts continuation data when both required fields live on the same node.
@@ -874,10 +913,9 @@ public final class YoutubeClient {
                 List<JsonNode> chips = JsonNavigator.findAll(data, "chipViewModel");
                 for (JsonNode chip : chips) {
                         String label = firstNonBlank(
-                                textAt(chip, "accessibilityLabel"),
-                                textAt(chip, "text"),
-                                new YoutubeTextNode(chip.get("title")).text()
-                        );
+                                        textAt(chip, "accessibilityLabel"),
+                                        textAt(chip, "text"),
+                                        new YoutubeTextNode(chip.get("title")).text());
 
                         if (!expectedLabel.equals(label)) {
                                 continue;
@@ -891,8 +929,7 @@ public final class YoutubeClient {
                         }
 
                         ContinuationData nested = continuationDataFromCommandList(
-                                commandRoot.path("commandExecutorCommand").path("commands")
-                        );
+                                        commandRoot.path("commandExecutorCommand").path("commands"));
                         if (nested != null) {
                                 return nested;
                         }
@@ -908,20 +945,19 @@ public final class YoutubeClient {
                 List<JsonNode> items = JsonNavigator.findAll(data, "listItemViewModel");
                 for (JsonNode item : items) {
                         String label = firstNonBlank(
-                                textAt(item.path("title"), "content"),
-                                textAt(item, "accessibilityLabel"),
-                                new YoutubeTextNode(item.get("title")).text(),
-                                new YoutubeTextNode(item.get("text")).text()
-                        );
+                                        textAt(item.path("title"), "content"),
+                                        textAt(item, "accessibilityLabel"),
+                                        new YoutubeTextNode(item.get("title")).text(),
+                                        new YoutubeTextNode(item.get("text")).text());
 
                         if (!expectedLabel.equals(label)) {
                                 continue;
                         }
 
                         JsonNode commandRoot = item.path("rendererContext")
-                                .path("commandContext")
-                                .path("onTap")
-                                .path("innertubeCommand");
+                                        .path("commandContext")
+                                        .path("onTap")
+                                        .path("innertubeCommand");
 
                         ContinuationData direct = continuationDataFromNode(commandRoot);
                         if (direct != null) {
@@ -929,8 +965,7 @@ public final class YoutubeClient {
                         }
 
                         ContinuationData nested = continuationDataFromCommandList(
-                                commandRoot.path("commandExecutorCommand").path("commands")
-                        );
+                                        commandRoot.path("commandExecutorCommand").path("commands"));
                         if (nested != null) {
                                 return nested;
                         }
@@ -960,7 +995,8 @@ public final class YoutubeClient {
                         return fromListItemViewModel;
                 }
 
-                throw new IllegalStateException("Could not resolve continuation data for sort option with label: " + expectedLabel);
+                throw new IllegalStateException(
+                                "Could not resolve continuation data for sort option with label: " + expectedLabel);
         }
 
         private record SelectorItemMatch(String selectorItem, List<JsonNode> items) {

@@ -6,11 +6,13 @@
 A lightweight, dependency-minimal YouTube scraper written in Java.
 
 This project allows you to retrieve:
+
 - Channel videos
 - Playlist videos
 - Individual video metadata
 
 It is designed to be:
+
 - Plug and play
 - API independent
 
@@ -29,8 +31,8 @@ Heavily inspired by the python package [Scrapetube](https://github.com/dermasmid
 - Raw JSON access for advanced/custom use cases
 
 ---
-## [Install the Maven package](https://central.sonatype.com/artifact/io.github.david-auk/youtube-scraper)
 
+## [Install the Maven package](https://central.sonatype.com/artifact/io.github.david-auk/youtube-scraper)
 
 ## Basic Usage
 
@@ -131,6 +133,7 @@ This is useful when YouTube changes structure, or you need additional fields.
 This project relies on YouTube's internal APIs and page structure.
 
 That means:
+
 - It may break if YouTube changes their implementation
 - It is not an official API
 

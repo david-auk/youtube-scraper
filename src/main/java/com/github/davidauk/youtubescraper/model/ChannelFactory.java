@@ -1,25 +1,23 @@
 package com.github.davidauk.youtubescraper.model;
 
-import com.github.davidauk.youtubescraper.client.YoutubeClient;
-
 import java.io.IOException;
 import java.util.regex.Pattern;
+
+import com.github.davidauk.youtubescraper.client.YoutubeClient;
 
 public class ChannelFactory {
 
         private static final Pattern CHANNEL_ID_PATTERN = Pattern.compile(
-                "UC[A-Za-z0-9_-]{22}"
-        );
+                        "UC[A-Za-z0-9_-]{22}");
 
         private static final Pattern CANONICAL_CHANNEL_PATTERN = Pattern.compile(
-                "https?://(www\\.)?youtube\\.com/channel/([A-Za-z0-9_-]+)"
-        );
+                        "https?://(www\\.)?youtube\\.com/channel/([A-Za-z0-9_-]+)");
 
         private static final Pattern USERNAME_CHANNEL_PATTERN = Pattern.compile(
-                "https?://(www\\.)?youtube\\.com/@([A-Za-z0-9._-]+)"
-        );
+                        "https?://(www\\.)?youtube\\.com/@([A-Za-z0-9._-]+)");
 
-        public static ChannelId buildChannel(String channelDifferentiator, YoutubeClient client) throws IOException, InterruptedException {
+        public static ChannelId buildChannel(String channelDifferentiator, YoutubeClient client)
+                        throws IOException, InterruptedException {
 
                 channelDifferentiator = channelDifferentiator.trim();
 
@@ -33,13 +31,15 @@ public class ChannelFactory {
                 }
 
                 // Try to match the string to a "/channel/ID" URL
-                java.util.regex.Matcher canonicalChannelMatcher = CANONICAL_CHANNEL_PATTERN.matcher(channelDifferentiator);
+                java.util.regex.Matcher canonicalChannelMatcher = CANONICAL_CHANNEL_PATTERN
+                                .matcher(channelDifferentiator);
                 if (canonicalChannelMatcher.matches()) {
                         return createChannelFromId(canonicalChannelMatcher.group(2));
                 }
 
                 // Try to match the string to a "@username" URL
-                java.util.regex.Matcher usernameChannelMatcher = USERNAME_CHANNEL_PATTERN.matcher(channelDifferentiator);
+                java.util.regex.Matcher usernameChannelMatcher = USERNAME_CHANNEL_PATTERN
+                                .matcher(channelDifferentiator);
                 if (usernameChannelMatcher.matches()) {
                         return createChannelFromUsername(usernameChannelMatcher.group(2), client);
                 }
@@ -62,7 +62,8 @@ public class ChannelFactory {
                 return new ChannelId(channelId);
         }
 
-        private static ChannelId createChannelFromUsername(String username, YoutubeClient client) throws IOException, InterruptedException {
+        private static ChannelId createChannelFromUsername(String username, YoutubeClient client)
+                        throws IOException, InterruptedException {
                 return createChannelFromId(client.resolveChannelIdFromUsername(username));
         }
 
