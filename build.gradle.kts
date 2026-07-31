@@ -1,5 +1,6 @@
 import com.vanniktech.maven.publish.JavaLibrary
 import com.vanniktech.maven.publish.JavadocJar
+import org.gradle.api.tasks.JavaExec
 
 plugins {
     `java-library`
@@ -35,12 +36,21 @@ repositories {
     mavenCentral()
 }
 
+val localApplicationRuntime by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
 dependencies {
     implementation("com.fasterxml.jackson.core:jackson-databind:2.21.2")
     implementation("com.fasterxml.jackson.module:jackson-module-parameter-names:2.21.2")
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.2")
-    implementation("org.slf4j:slf4j-api:2.0.17")
-    runtimeOnly("org.slf4j:slf4j-simple:2.0.17")
+
+    // Consumers choose their own SLF4J provider, such as Logback or Log4j 2.
+    api("org.slf4j:slf4j-api:2.0.17")
+
+    // Used only by this project's local `run` task; it is not published.
+    localApplicationRuntime("org.slf4j:slf4j-simple:2.0.17")
 
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -49,6 +59,16 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+tasks.named<JavaExec>("run") {
+    classpath(localApplicationRuntime)
+
+    systemProperty("org.slf4j.simpleLogger.defaultLogLevel", "info")
+    systemProperty(
+        "org.slf4j.simpleLogger.log.com.github.davidauk.youtubescraper",
+        "debug",
+    )
 }
 
 tasks.matching { it.name == "generateMetadataFileForMavenPublication" }.configureEach {
